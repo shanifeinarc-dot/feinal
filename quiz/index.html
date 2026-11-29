@@ -206,6 +206,8 @@ dl.rows dd{white-space:pre-wrap;overflow-wrap:anywhere}
 /* ============ config ============ */
 const WA='972548461074';
 const UPLOAD='https://www.dropbox.com/request/q6g8p7kkzgwi3tl4g5p6';
+// Google Apps Script web app that saves files straight into Dropbox (tools/dropbox-upload.gs). Empty = not set up yet.
+const UPLOAD_API='';
 const MAIL='https://formsubmit.co/ajax/office@feinal.co.il';
 const MODE='lead';
 const KEY='feinal-'+MODE+'-v1';
@@ -773,7 +775,7 @@ function renderReview(){
 async function submit(){
  for(let i=0;i<SECTIONS.length;i++){const bad=secVisibleFields(i).find(f=>f.req&&(A[f.k]===undefined||A[f.k]===''));if(bad){A.__fromReview=1;go(i);setTimeout(()=>validate(i),400);return}}
  setTop(true,'שולחים…','רק רגע',100);
- main.innerHTML=`<div class="card"><div class="busy"><div class="spin"></div><div>מכינים ושולחים את התשובות…<br><small>עם תמונות זה יכול לקחת עד דקה.</small></div></div></div>`;
+ main.innerHTML=`<div class="card"><div class="busy"><div class="spin"></div><div>מכינים ושולחים את התשובות…<br><small id="upst">עם תמונות זה יכול לקחת עד דקה.</small></div></div></div>`;
  let pdf=null,link='';
  try{link=location.origin+location.pathname+'#r='+await packAnswers()}catch(e){}
  try{pdf=await buildPdf()}catch(e){console.warn('pdf',e)}
@@ -793,18 +795,20 @@ async function submit(){
    ok=r.ok;
   }catch(e){ok=false}
  }
- const fileRes=[];fileKeys.forEach(k=>(FILES[k]||[]).forEach(x=>fileRes.push({name:x.name,ok:false})));
+ const fileRes=await uploadFiles();
  A.__done={ok,at:new Date().toISOString(),link,files:fileRes};save();window.__PDF=pdf;render();
 }
 const DOC=PROGRAM?'פרוגרמה':'שאלון היכרות';
-async function sendFiles(){
- const out=[];
- for(const [k,lab] of [['planFiles','תוכנית / מדידה'],['logo','לוגו'],['brandBook','ספר מותג'],['mallFile','הנחיות הקניון']]){
-  for(const x of (FILES[k]||[])){
-   let ok=false;
-   if(x.size<=5*1024*1024){try{const fd=new FormData();fd.append('_subject',`קבצים: ${A.biz||''} - ${lab}`);fd.append('_template','table');fd.append('_captcha','false');fd.append('שם העסק',A.biz||'');fd.append('איש/אשת קשר',A.name||'');fd.append('סוג הקובץ',lab);fd.append('שם הקובץ',x.name);fd.append('attachment',new File([x.blob],x.name,{type:x.type||'application/octet-stream'}));const r=await fetch(MAIL,{method:'POST',headers:{'Accept':'application/json'},body:fd});ok=r.ok}catch(e){}}
-   out.push({name:x.name,lab,ok});
-  }
+const FILE_KIND={planFiles:'תוכנית - מדידה',photos:'תמונות המקום',keepPhotos:'פריטים שנשארים',logo:'לוגו',brandBook:'מיתוג',mallFile:'הנחיות הקניון',inspo:'השראה'};
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(blob)});
+async function uploadFiles(){
+ const all=[];fileKeys.forEach(k=>(FILES[k]||[]).forEach(x=>all.push([k,x])));
+ const out=[];let i=0;
+ for(const [k,x] of all){
+  i++;const st=document.getElementById('upst');if(st)st.textContent=`מעלים קבצים: ${i} מתוך ${all.length}`;
+  let ok=false;
+  if(UPLOAD_API&&isWeb&&x.blob){try{const r=await fetch(UPLOAD_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({biz:A.biz||'',contact:A.name||'',kind:FILE_KIND[k]||'קבצים',fileName:x.name,data:await b64(x.blob)})});ok=!!(await r.json()).ok}catch(e){}}
+  out.push({name:x.name,ok});
  }
  return out;
 }

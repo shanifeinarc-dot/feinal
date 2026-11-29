@@ -776,6 +776,7 @@ async function submit(){
  for(let i=0;i<SECTIONS.length;i++){const bad=secVisibleFields(i).find(f=>f.req&&(A[f.k]===undefined||A[f.k]===''));if(bad){A.__fromReview=1;go(i);setTimeout(()=>validate(i),400);return}}
  setTop(true,'שולחים…','רק רגע',100);
  main.innerHTML=`<div class="card"><div class="busy"><div class="spin"></div><div>מכינים ושולחים את התשובות…<br><small id="upst">עם תמונות זה יכול לקחת עד דקה.</small></div></div></div>`;
+ const upP=uploadFiles();
  let pdf=null,link='';
  try{link=location.origin+location.pathname+'#r='+await packAnswers()}catch(e){}
  try{pdf=await buildPdf()}catch(e){console.warn('pdf',e)}
@@ -795,21 +796,37 @@ async function submit(){
    ok=r.ok;
   }catch(e){ok=false}
  }
- const fileRes=await uploadFiles();
+ const fileRes=await upP;
  A.__done={ok,at:new Date().toISOString(),link,files:fileRes};save();window.__PDF=pdf;render();
 }
 const DOC=PROGRAM?'פרוגרמה':'שאלון היכרות';
 const FILE_KIND={planFiles:'תוכנית - מדידה',photos:'תמונות המקום',keepPhotos:'פריטים שנשארים',logo:'לוגו',brandBook:'מיתוג',mallFile:'הנחיות הקניון',inspo:'השראה'};
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(blob)});
+// Big phone photos are shrunk before upload (logos and documents are sent as-is).
+const SHRINK=new Set(['photos','keepPhotos','inspo']);
+async function shrink(x){
+ try{
+  if(x.size<700*1024||!/^image\/(jpeg|png|webp|heic|heif)$/i.test(x.type))return x;
+  const bmp=await createImageBitmap(x.blob);const m=2400,sc=Math.min(1,m/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+  if(!blob||blob.size>=x.size)return x;
+  return {name:x.name.replace(/\.[^.]+$/,'')+'.jpg',type:'image/jpeg',size:blob.size,blob};
+ }catch(e){return x}
+}
 async function uploadFiles(){
  const all=[];fileKeys.forEach(k=>(FILES[k]||[]).forEach(x=>all.push([k,x])));
- const out=[];let i=0;
- for(const [k,x] of all){
-  i++;const st=document.getElementById('upst');if(st)st.textContent=`מעלים קבצים: ${i} מתוך ${all.length}`;
+ if(!all.length)return [];
+ const out=new Array(all.length);let done=0,next=0;
+ const show=()=>{const st=document.getElementById('upst');if(st)st.textContent=`מעלים קבצים: ${done} מתוך ${all.length}`};show();
+ const one=async([k,x0])=>{
   let ok=false;
-  if(UPLOAD_API&&isWeb&&x.blob){try{const r=await fetch(UPLOAD_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({biz:A.biz||'',contact:A.name||'',kind:FILE_KIND[k]||'קבצים',fileName:x.name,data:await b64(x.blob)})});ok=!!(await r.json()).ok}catch(e){}}
-  out.push({name:x.name,ok});
- }
+  if(UPLOAD_API&&isWeb&&x0.blob){try{const x=SHRINK.has(k)?await shrink(x0):x0;const r=await fetch(UPLOAD_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({biz:A.biz||'',contact:A.name||'',kind:FILE_KIND[k]||'קבצים',fileName:x.name,data:await b64(x.blob)})});ok=!!(await r.json()).ok}catch(e){}}
+  return {name:x0.name,ok};
+ };
+ const worker=async()=>{while(next<all.length){const i=next++;out[i]=await one(all[i]);done++;show()}};
+ await Promise.all([worker(),worker(),worker()]);
  return out;
 }
 const pdfName=()=>`${DOC} FEINAL - ${(A.biz||'לקוח').replace(/[\\/:*?"<>|]/g,'')}.pdf`;

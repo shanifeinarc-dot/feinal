@@ -204,6 +204,7 @@ dl.rows dd{white-space:pre-wrap;overflow-wrap:anywhere}
 "use strict";
 /* ============ config ============ */
 const WA='972548461074';
+const UPLOAD='https://www.dropbox.com/request/q6g8p7kkzgwi3tl4g5p6';
 const MAIL='https://formsubmit.co/ajax/office@feinal.co.il';
 const MODE='lead';
 const KEY='feinal-'+MODE+'-v1';
@@ -791,7 +792,7 @@ async function submit(){
    ok=r.ok;
   }catch(e){ok=false}
  }
- const fileRes=ok?await sendFiles():[];
+ const fileRes=[];fileKeys.forEach(k=>(FILES[k]||[]).forEach(x=>fileRes.push({name:x.name,ok:false})));
  A.__done={ok,at:new Date().toISOString(),link,files:fileRes};save();window.__PDF=pdf;render();
 }
 const DOC=PROGRAM?'פרוגרמה':'שאלון היכרות';
@@ -812,12 +813,13 @@ function renderDone(){
  setTop(false);
  const d=A.__done;const first=(A.name||'').split(' ')[0];
  const failed=(d.files||[]).filter(x=>!x.ok);
+ const upBox=failed.length?`<div class="note" style="margin-top:16px;text-align:right"><b>נשאר רק להעלות את הקבצים.</b><br>${failed.length===1?'הקובץ שבחרתם עוד לא הגיע':failed.length+' הקבצים שבחרתם עוד לא הגיעו'} אלינו. לוחצים על הכפתור, בוחרים אותם שוב מהמכשיר, ובשדה השם כותבים גם את שם העסק${A.biz?` (${esc(A.biz)})`:''}.<a class="btn wide" style="margin-top:10px" target="_blank" rel="noopener" href="${UPLOAD}">העלאת קבצים ותמונות</a><small style="display:block;margin-top:8px">אם לא מסתדר, אפשר גם <a style="color:inherit" target="_blank" rel="noopener" href="https://wa.me/${WA}?text=${encodeURIComponent(`שלום, מצרפים קבצים לשאלון של ${A.biz||'העסק'}`)}">לשלוח בוואטסאפ</a>.</small></div>`:'';
  main.innerHTML=`<div class="fade"><section class="hero short" aria-label="FEINAL"><p class="kick">If you can dream it</p></section>
  <div class="card" style="text-align:center"><div class="done-ic">${d.ok?'✓':'✉️'}</div>
- <h2>${d.ok?`תודה${first?', '+esc(first):''}! קיבלנו את הכול`:'עוד צעד קטן אחד'}</h2>
+ <h2>${d.ok?`תודה${first?', '+esc(first):''}! ${failed.length?'קיבלנו את התשובות':'קיבלנו את הכול'}`:'עוד צעד קטן אחד'}</h2>
  ${d.ok?`<p class="intro">${PROGRAM?'מתחילים לעבוד על התכנון. אם יעלו שאלות, נחזור אליכם.':'נעבור על הפרטים ונחזור אליכם בהקדם.'}${A.email?' שלחנו אישור גם לדוא"ל שלכם.':''}</p>`:`<p class="intro">לא הצלחנו לשלוח את התשובות אוטומטית. אפשר לשלוח אותן אלינו בוואטסאפ בלחיצה אחת:</p>
    <a class="btn wide" target="_blank" rel="noopener" href="https://wa.me/${WA}?text=${encodeURIComponent(waText())}">שליחת התשובות בוואטסאפ</a>`}
- ${failed.length?`<div class="note" style="margin-top:16px;text-align:right">${failed.length===1?'קובץ אחד':failed.length+' קבצים'} לא נשלח במייל (${failed.map(x=>esc(x.name)).join(', ')}). אפשר לשלוח אותם אלינו בוואטסאפ:<a class="btn line wide" style="margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/${WA}?text=${encodeURIComponent(`שלום, מצרפים קבצים לשאלון של ${A.biz||'העסק'}`)}">שליחת קבצים בוואטסאפ</a></div>`:''}
+ ${upBox}
  <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">
   ${window.__PDF?'<button class="btn line wide" id="dl">שמירת עותק של התשובות (PDF)</button>':''}
   <button class="btn ghost" id="again">מילוי שאלון חדש</button></div></div></div>`;

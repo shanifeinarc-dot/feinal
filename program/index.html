@@ -82,6 +82,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 
 /* disclosure */
 .disc{display:grid;grid-template-rows:1fr;transition:grid-template-rows .35s ease,opacity .3s ease;opacity:1}
 .disc>.in{overflow:hidden;min-height:0}
+.disc:has(.list.open){position:relative;z-index:40}.disc>.in:has(.list.open){overflow:visible}
 .disc.off{grid-template-rows:0fr;opacity:0;pointer-events:none;visibility:hidden;transition:grid-template-rows .35s ease,opacity .3s ease,visibility 0s .35s}
 .grp{border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,#FDFBF8,#fff);padding:18px 14px 0;display:flex;flex-direction:column;position:relative}
 .grp>.disc>.in>*{margin-bottom:20px}
